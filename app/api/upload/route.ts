@@ -1,7 +1,5 @@
-
 import { NextRequest, NextResponse } from "next/server";
-// @ts-expect-error - pdf-parse n'a pas de types officiels bien reconnus
-import pdf from "pdf-parse";
+import { extractText, getDocumentProxy } from "unpdf";
 import mammoth from "mammoth";
 
 export async function POST(req: NextRequest) {
@@ -17,9 +15,17 @@ export async function POST(req: NextRequest) {
     let extractedText = "";
 
     if (file.type === "application/pdf") {
-      const data = await pdf(buffer);
-      extractedText = data.text;
-    } else if (
+  const pdf = await getDocumentProxy(new Uint8Array(buffer));
+  const result = await extractText(pdf, { mergePages: true });
+  extractedText = result.text as string;
+
+  if (extractedText.trim().length < 20) {
+    return NextResponse.json(
+      { error: "Ce PDF semble être un document scanné (image). L'extraction de texte n'est pas possible sans OCR." },
+      { status: 400 }
+    );
+  }
+} else if (
       file.type ===
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     ) {
